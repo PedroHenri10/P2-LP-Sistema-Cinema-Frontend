@@ -417,8 +417,16 @@ async function fetchSales() {
     list.innerHTML = '<p>Carregando...</p>';
 
     try {
-        const res = await fetch(`${API_URL}/vendas`);
+        const busca = getElement('#searchSaleInput').value.trim();
+        const query = busca ? `?busca=${encodeURIComponent(busca)}` : '';
+        const res = await fetch(`${API_URL}/vendas${query}`);
+        if (!res.ok) throw new Error('Erro ao carregar vendas');
         const vendas = await res.json();
+
+        if (vendas.length === 0) {
+            list.innerHTML = '<p>Nenhuma venda encontrada.</p>';
+            return;
+        }
 
         list.innerHTML = vendas.map(v => `
             <div class="card">
@@ -436,6 +444,8 @@ async function fetchSales() {
         `).join('');
     } catch(e) { console.error(e); }
 }
+
+getElement('#searchSaleInput').addEventListener('input', fetchSales);
 
 getElement('#btnShowSaleForm').onclick = async () => {
     getElement('#salesListContainer').classList.add('hidden');

@@ -478,12 +478,33 @@ async function fetchSales() {
                 <div class="total-display" style="margin-top:10px; font-size: 0.9em">
                     R$ ${v.valorTotal ? v.valorTotal.toFixed(2) : '-'}
                 </div>
+                <button onclick="cancelSale('${v._id}')" style="color:#ff6b6b">
+                    Cancelar venda
+                </button>
             </div>
         `).join('');
     } catch(e) { console.error(e); }
 }
 
 getElement('#searchSaleInput').addEventListener('input', fetchSales);
+
+window.cancelSale = async function(id) {
+    if (!confirm('Cancelar esta venda e liberar os assentos?')) return;
+
+    try {
+        const res = await fetch(`${API_URL}/vendas/${id}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Erro ao cancelar venda');
+        fetchSales();
+    } catch (error) {
+        alert(error.message);
+    }
+};
+
+function isSessionAvailable(session) {
+    const start = new Date(`${session.data}T${session.horario}`);
+    return !Number.isNaN(start.getTime()) && start >= new Date();
+}
 
 getElement('#btnShowSaleForm').onclick = async () => {
     getElement('#salesListContainer').classList.add('hidden');
@@ -494,7 +515,7 @@ getElement('#btnShowSaleForm').onclick = async () => {
     getElement('#saleSeatsInput').value = '';
     
     const res = await fetch(`${API_URL}/sessoes/search`); 
-    const sessions = await res.json();
+    const sessions = (await res.json()).filter(isSessionAvailable);
     
     const select = getElement('#saleSessionSelect');
     select.innerHTML = '<option value="">Selecione a Sessão</option>';

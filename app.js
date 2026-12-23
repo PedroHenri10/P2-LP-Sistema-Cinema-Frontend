@@ -232,16 +232,54 @@ async function fetchRooms() {
     }
 }
 
+getElement('#btnShowRoomForm').onclick = () => {
+    getElement('#roomForm').reset();
+    getElement('#roomsContainer').classList.add('hidden');
+    getElement('#roomFormContainer').classList.remove('hidden');
+};
+
+getElement('#btnCancelRoom').onclick = () => {
+    getElement('#roomFormContainer').classList.add('hidden');
+    getElement('#roomsContainer').classList.remove('hidden');
+};
+
+getElement('#roomForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const roomData = {
+        nome: getElement('#roomName').value.trim(),
+        capacidade: Number(getElement('#roomCapacity').value)
+    };
+
+    try {
+        const res = await fetch(`${API_URL}/salas`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(roomData)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Erro ao cadastrar sala');
+
+        alert('Sala cadastrada com sucesso!');
+        getElement('#roomFormContainer').classList.add('hidden');
+        getElement('#roomsContainer').classList.remove('hidden');
+        fetchRooms();
+    } catch (error) {
+        alert(error.message);
+    }
+});
+
 window.toggleRoomStatus = async function(id, newStatus) {
     try {
-        await fetch(`${API_URL}/salas/${id}`, {
+        const res = await fetch(`${API_URL}/salas/${id}`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ ativa: newStatus })
         });
+        if (!res.ok) throw new Error('Erro ao alterar status da sala');
         fetchRooms();
     } catch (error) {
-        alert('Erro ao alterar status da sala');
+        alert(error.message);
     }
 };
 

@@ -84,8 +84,21 @@
         <section id="view-rooms" class="view-section hidden">
             <div class="panel-header">
                 <h2>Mapa das Salas</h2>
+                <button id="btnShowRoomForm" class="primary-btn">+ Nova Sala</button>
             </div>
             <div id="roomsContainer" class="rooms-grid">
+            </div>
+
+            <div id="roomFormContainer" class="form-panel hidden">
+                <h3>Cadastrar Sala</h3>
+                <form id="roomForm">
+                    <label>Nome <input id="roomName" required maxlength="80"></label>
+                    <label>Capacidade <input type="number" id="roomCapacity" min="1" max="500" required></label>
+                    <div class="form-actions">
+                        <button type="button" id="btnCancelRoom">Cancelar</button>
+                        <button type="submit" class="primary-btn">Salvar Sala</button>
+                    </div>
+                </form>
             </div>
         </section>
 

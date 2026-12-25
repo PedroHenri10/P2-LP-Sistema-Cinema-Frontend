@@ -48,6 +48,18 @@ A interface é dividida em quatro painéis principais:
 3.  Abra o arquivo `index.html` em seu navegador.
     *   *Recomendação:* Utilize uma extensão como **Live Server** (VS Code) para evitar erros de CORS ao carregar módulos ou recursos locais.
 
+## 🧪 Testes E2E/smoke
+
+Com o frontend disponível em `http://127.0.0.1:5500` e a API em
+`http://localhost:3000`, execute:
+
+```bash
+npm test
+```
+
+Os testes verificam o shell do frontend, os arquivos estáticos, o health check
+da API e as coleções usadas pelas telas.
+
 ## 🎨 Design
 
 O projeto utiliza um design moderno com transparências (`backdrop-filter`), fontes da família 'Inter' e um esquema de cores focado em alto contraste para ambientes de cinema (fundo escuro com acentos em vermelho e verde).

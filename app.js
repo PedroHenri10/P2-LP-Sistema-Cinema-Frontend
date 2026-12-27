@@ -489,23 +489,32 @@ async function fetchSales() {
             return;
         }
 
-        list.innerHTML = vendas.map(v => `
-            <div class="card">
-                <div>
-                    <h3>Venda #${v._id.substr(-6)}</h3>
-                    <p>Cliente: ${v.comprador}</p>
-                    <p>Filme: ${v.sessao && v.sessao.filme ? v.sessao.filme.titulo : 'Filme indisponível'}</p>
-                    <p>Sala: ${v.sessao && v.sessao.sala ? v.sessao.sala.nome : '?'}</p>
-                    <p>Assentos: ${v.assentos.join(', ')}</p>
+        list.innerHTML = vendas.map(v => {
+            const filme = v.sessao?.filme;
+            const sala = v.sessao?.sala;
+            const hasMissingReferences = !v.sessao || !filme || !sala;
+
+            return `
+                <div class="card">
+                    <div>
+                        <h3>Venda #${v._id.substr(-6)}</h3>
+                        <p>Cliente: ${v.comprador}</p>
+                        ${hasMissingReferences
+                            ? '<p class="missing-reference" role="status">Cadastro da sessão incompleto; filme ou sala não encontrado.</p>'
+                            : ''}
+                        <p>Filme: ${filme ? filme.titulo : 'Não disponível'}</p>
+                        <p>Sala: ${sala ? sala.nome : 'Não disponível'}</p>
+                        <p>Assentos: ${v.assentos.join(', ')}</p>
+                    </div>
+                    <div class="total-display" style="margin-top:10px; font-size: 0.9em">
+                        R$ ${v.valorTotal ? v.valorTotal.toFixed(2) : '-'}
+                    </div>
+                    <button onclick="cancelSale('${v._id}')" style="color:#ff6b6b">
+                        Cancelar venda
+                    </button>
                 </div>
-                <div class="total-display" style="margin-top:10px; font-size: 0.9em">
-                    R$ ${v.valorTotal ? v.valorTotal.toFixed(2) : '-'}
-                </div>
-                <button onclick="cancelSale('${v._id}')" style="color:#ff6b6b">
-                    Cancelar venda
-                </button>
-            </div>
-        `).join('');
+            `;
+        }).join('');
     } catch(e) { console.error(e); }
 }
 

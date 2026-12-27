@@ -198,6 +198,13 @@ input { width: 100%; }
     border-left-color: #777;
     background: rgba(20, 20, 25, 0.65);
 }
+.missing-reference {
+    padding: 8px 10px;
+    border-left: 3px solid #f0ad4e;
+    border-radius: 4px;
+    background: rgba(240, 173, 78, 0.12);
+    color: #ffd18a !important;
+}
 
 .modal {
     position: fixed; inset: 0;

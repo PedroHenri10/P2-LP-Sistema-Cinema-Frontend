@@ -113,7 +113,15 @@
                         <button id="btnShowSessionForm" class="primary-btn">Criar Sessão</button>
                     </div>
                 </div>
-                <div id="sessionsList" class="table-list">
+                <div class="session-groups">
+                    <section class="session-group">
+                        <h3>Próximas sessões <span id="upcomingSessionCount" class="count-badge"></span></h3>
+                        <div id="upcomingSessionsList" class="table-list"></div>
+                    </section>
+                    <section class="session-group">
+                        <h3>Sessões passadas <span id="pastSessionCount" class="count-badge"></span></h3>
+                        <div id="pastSessionsList" class="table-list"></div>
+                    </section>
                 </div>
             </div>
 

@@ -311,8 +311,10 @@ async function populateSessionFilters() {
 }
 
 async function fetchSessions() {
-    const list = getElement('#sessionsList');
-    list.innerHTML = '<p>Carregando...</p>';
+    const upcomingList = getElement('#upcomingSessionsList');
+    const pastList = getElement('#pastSessionsList');
+    upcomingList.innerHTML = '<p>Carregando...</p>';
+    pastList.innerHTML = '';
     
     const filmeId = getElement('#sessionFilterMovie').value;
     const salaId  = getElement('#sessionFilterRoom').value;
@@ -328,11 +330,22 @@ async function fetchSessions() {
         const sessions = await res.json();
 
         if (!sessions.length) {
-            list.innerHTML = '<p>Nenhuma sessão encontrada</p>';
+            const emptyMessage = '<p class="empty-state empty-state--neutral">Nenhuma sessão corresponde aos filtros.</p>';
+            upcomingList.innerHTML = emptyMessage;
+            pastList.innerHTML = '';
+            getElement('#upcomingSessionCount').innerText = '0';
+            getElement('#pastSessionCount').innerText = '0';
             return;
         }
 
-        list.innerHTML = sessions.map(s => `
+        const startTime = session => new Date(`${session.data}T${session.horario}`).getTime();
+        const upcoming = sessions
+            .filter(isSessionAvailable)
+            .sort((a, b) => startTime(a) - startTime(b));
+        const past = sessions
+            .filter(session => !isSessionAvailable(session))
+            .sort((a, b) => startTime(b) - startTime(a));
+        const renderSessions = items => items.map(s => `
             <div class="session-item">
                 <div>
                     <strong>${s.filme ? s.filme.titulo : 'Filme Removido'}</strong>
@@ -349,9 +362,19 @@ async function fetchSessions() {
                 </div>
             </div>
         `).join('');
+
+        upcomingList.innerHTML = upcoming.length
+            ? renderSessions(upcoming)
+            : '<p class="empty-state empty-state--neutral">Nenhuma sessão futura. Use “Criar Sessão” para cadastrar a programação.</p>';
+        pastList.innerHTML = past.length
+            ? renderSessions(past)
+            : '<p class="empty-state empty-state--neutral">Ainda não há sessões passadas.</p>';
+        getElement('#upcomingSessionCount').innerText = upcoming.length;
+        getElement('#pastSessionCount').innerText = past.length;
     } catch (e) {
         console.error(e);
-        list.innerHTML = '<p>Erro ao carregar sessões</p>';
+        upcomingList.innerHTML = '<p class="empty-state">Erro ao carregar sessões.</p>';
+        pastList.innerHTML = '';
     }
 }
 

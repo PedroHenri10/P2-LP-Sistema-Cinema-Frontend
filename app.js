@@ -524,7 +524,18 @@ getElement('#btnShowSaleForm').onclick = async () => {
             ${s.filme ? s.filme.titulo : 'S/ Filme'} | ${s.data} - ${s.horario} | ${s.sala ? s.sala.nome : 'S/ Sala'}
         </option>
     `).join('');
+
+    const noSessionsAvailable = sessions.length === 0;
+    getElement('#saleSessionEmptyState').classList.toggle('hidden', !noSessionsAvailable);
+    select.disabled = noSessionsAvailable;
+    getElement('#saleSeatsInput').disabled = noSessionsAvailable;
+    getElement('#btnCompleteSale').disabled = noSessionsAvailable;
 };
+
+getElement('#btnOpenSessionScheduling').addEventListener('click', () => {
+    getElement('[data-view="sessions"]').click();
+    getElement('#btnShowSessionForm').click();
+});
 
 getElement('#btnCancelSale').onclick = () => {
     getElement('#saleFormContainer').classList.add('hidden');
@@ -533,7 +544,11 @@ getElement('#btnCancelSale').onclick = () => {
 
 getElement('#saleSeatsInput').addEventListener('click', () => {
     const sessaoId = getElement('#saleSessionSelect').value;
-    if(!sessaoId) return alert('Selecione uma sessão primeiro');
+    if (!sessaoId) {
+        getElement('#seatSelectionHint').classList.remove('hidden');
+        return;
+    }
+    getElement('#seatSelectionHint').classList.add('hidden');
     openSeatMap(sessaoId);
 });
 

@@ -164,11 +164,21 @@
                             <option value="">Selecione...</option>
                         </select>
                     </div>
+                    <div id="saleSessionEmptyState" class="empty-state hidden" role="status">
+                        <strong>Nenhuma sessão futura disponível</strong>
+                        <p>Cadastre uma sessão futura para habilitar a venda de ingressos.</p>
+                        <button type="button" id="btnOpenSessionScheduling" class="primary-btn">
+                            Cadastrar sessão
+                        </button>
+                    </div>
 
                     <div class="form-group" id="seatsSelectionArea">
                         <p>Assentos Disponíveis: <span id="availableSeatsDisplay">-</span></p>
                         <label>Digite os números dos assentos (separados por vírgula):</label>
                         <input type="text" id="saleSeatsInput" placeholder="Ex: 1, 2" required>
+                        <p id="seatSelectionHint" class="field-hint hidden" role="status">
+                            Selecione uma sessão para escolher os assentos.
+                        </p>
                     </div>
 
                     <div class="form-group">
@@ -182,7 +192,7 @@
 
                     <div class="form-actions">
                         <button type="button" id="btnCancelSale">Cancelar Venda</button>
-                        <button type="submit" class="confirm-btn">Finalizar Compra</button>
+                        <button type="submit" id="btnCompleteSale" class="confirm-btn">Finalizar Compra</button>
                     </div>
                 </form>
             </div>

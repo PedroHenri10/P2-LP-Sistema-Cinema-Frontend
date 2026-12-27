@@ -149,6 +149,24 @@ button { cursor: pointer; border-radius: 6px; border: none; padding: 10px 16px; 
     max-width: 600px;
     margin: 0 auto;
 }
+.empty-state {
+    margin: 16px 0;
+    padding: 18px;
+    border: 1px solid rgba(229, 9, 20, 0.45);
+    border-left: 4px solid var(--accent);
+    border-radius: 8px;
+    background: rgba(229, 9, 20, 0.1);
+    color: var(--text-main);
+}
+.empty-state p, .field-hint {
+    color: var(--text-muted);
+    margin: 8px 0 14px;
+}
+.field-hint { font-size: 0.85rem; }
+.confirm-btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
 .row { display: flex; gap: 15px; }
 .row label { flex: 1; }
 label { display: block; margin-bottom: 10px; color: var(--text-muted); font-size: 0.9rem; }

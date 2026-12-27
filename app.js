@@ -4,6 +4,8 @@ const getElement = (selector) => document.querySelector(selector);
 const getElements = (selector) => document.querySelectorAll(selector);
 
 let currentSelectedSeats = [];
+let currentSalesPage = 1;
+const SALES_PAGE_SIZE = 10;
 
 getElements('.nav-btn').forEach(button => {
     button.addEventListener('click', (e) => {
@@ -475,7 +477,9 @@ getElement('#sessionForm').addEventListener('submit', async (e) => {
 
 async function fetchSales() {
     const list = getElement('#salesList');
+    const pagination = getElement('#salesPagination');
     list.innerHTML = '<p>Carregando...</p>';
+    pagination.classList.add('hidden');
 
     try {
         const busca = getElement('#searchSaleInput').value.trim();
@@ -486,10 +490,16 @@ async function fetchSales() {
 
         if (vendas.length === 0) {
             list.innerHTML = '<p>Nenhuma venda encontrada.</p>';
+            pagination.innerHTML = '';
             return;
         }
 
-        list.innerHTML = vendas.map(v => {
+        const totalPages = Math.ceil(vendas.length / SALES_PAGE_SIZE);
+        currentSalesPage = Math.min(currentSalesPage, totalPages);
+        const pageStart = (currentSalesPage - 1) * SALES_PAGE_SIZE;
+        const vendasDaPagina = vendas.slice(pageStart, pageStart + SALES_PAGE_SIZE);
+
+        list.innerHTML = vendasDaPagina.map(v => {
             const filme = v.sessao?.filme;
             const sala = v.sessao?.sala;
             const hasMissingReferences = !v.sessao || !filme || !sala;
@@ -515,10 +525,32 @@ async function fetchSales() {
                 </div>
             `;
         }).join('');
+
+        if (totalPages > 1) {
+            pagination.innerHTML = `
+                <button type="button" data-page-step="-1" ${currentSalesPage === 1 ? 'disabled' : ''}>Anterior</button>
+                <span aria-live="polite">Página ${currentSalesPage} de ${totalPages} · ${vendas.length} vendas</span>
+                <button type="button" data-page-step="1" ${currentSalesPage === totalPages ? 'disabled' : ''}>Próxima</button>
+            `;
+            pagination.classList.remove('hidden');
+            pagination.querySelector('[data-page-step="-1"]').addEventListener('click', () => {
+                currentSalesPage -= 1;
+                fetchSales();
+            });
+            pagination.querySelector('[data-page-step="1"]').addEventListener('click', () => {
+                currentSalesPage += 1;
+                fetchSales();
+            });
+        } else {
+            pagination.innerHTML = '';
+        }
     } catch(e) { console.error(e); }
 }
 
-getElement('#searchSaleInput').addEventListener('input', fetchSales);
+getElement('#searchSaleInput').addEventListener('input', () => {
+    currentSalesPage = 1;
+    fetchSales();
+});
 
 window.cancelSale = async function(id) {
     if (!confirm('Cancelar esta venda e liberar os assentos?')) return;

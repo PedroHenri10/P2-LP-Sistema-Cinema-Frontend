@@ -205,6 +205,20 @@ input { width: 100%; }
     background: rgba(240, 173, 78, 0.12);
     color: #ffd18a !important;
 }
+.pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    margin: 20px 0;
+}
+.pagination span { color: var(--text-muted); }
+.pagination button {
+    border: 1px solid var(--border);
+    background: var(--panel-bg);
+    color: var(--text-main);
+}
+.pagination button:disabled { cursor: not-allowed; opacity: 0.5; }
 
 .modal {
     position: fixed; inset: 0;

@@ -4,6 +4,8 @@ const getElement = (selector) => document.querySelector(selector);
 const getElements = (selector) => document.querySelectorAll(selector);
 
 let currentSelectedSeats = [];
+let currentSalesPage = 1;
+const SALES_PAGE_SIZE = 10;
 
 getElements('.nav-btn').forEach(button => {
     button.addEventListener('click', (e) => {
@@ -311,8 +313,10 @@ async function populateSessionFilters() {
 }
 
 async function fetchSessions() {
-    const list = getElement('#sessionsList');
-    list.innerHTML = '<p>Carregando...</p>';
+    const upcomingList = getElement('#upcomingSessionsList');
+    const pastList = getElement('#pastSessionsList');
+    upcomingList.innerHTML = '<p>Carregando...</p>';
+    pastList.innerHTML = '';
     
     const filmeId = getElement('#sessionFilterMovie').value;
     const salaId  = getElement('#sessionFilterRoom').value;
@@ -328,11 +332,22 @@ async function fetchSessions() {
         const sessions = await res.json();
 
         if (!sessions.length) {
-            list.innerHTML = '<p>Nenhuma sessão encontrada</p>';
+            const emptyMessage = '<p class="empty-state empty-state--neutral">Nenhuma sessão corresponde aos filtros.</p>';
+            upcomingList.innerHTML = emptyMessage;
+            pastList.innerHTML = '';
+            getElement('#upcomingSessionCount').innerText = '0';
+            getElement('#pastSessionCount').innerText = '0';
             return;
         }
 
-        list.innerHTML = sessions.map(s => `
+        const startTime = session => new Date(`${session.data}T${session.horario}`).getTime();
+        const upcoming = sessions
+            .filter(isSessionAvailable)
+            .sort((a, b) => startTime(a) - startTime(b));
+        const past = sessions
+            .filter(session => !isSessionAvailable(session))
+            .sort((a, b) => startTime(b) - startTime(a));
+        const renderSessions = items => items.map(s => `
             <div class="session-item">
                 <div>
                     <strong>${s.filme ? s.filme.titulo : 'Filme Removido'}</strong>
@@ -349,9 +364,19 @@ async function fetchSessions() {
                 </div>
             </div>
         `).join('');
+
+        upcomingList.innerHTML = upcoming.length
+            ? renderSessions(upcoming)
+            : '<p class="empty-state empty-state--neutral">Nenhuma sessão futura. Use “Criar Sessão” para cadastrar a programação.</p>';
+        pastList.innerHTML = past.length
+            ? renderSessions(past)
+            : '<p class="empty-state empty-state--neutral">Ainda não há sessões passadas.</p>';
+        getElement('#upcomingSessionCount').innerText = upcoming.length;
+        getElement('#pastSessionCount').innerText = past.length;
     } catch (e) {
         console.error(e);
-        list.innerHTML = '<p>Erro ao carregar sessões</p>';
+        upcomingList.innerHTML = '<p class="empty-state">Erro ao carregar sessões.</p>';
+        pastList.innerHTML = '';
     }
 }
 
@@ -452,7 +477,9 @@ getElement('#sessionForm').addEventListener('submit', async (e) => {
 
 async function fetchSales() {
     const list = getElement('#salesList');
+    const pagination = getElement('#salesPagination');
     list.innerHTML = '<p>Carregando...</p>';
+    pagination.classList.add('hidden');
 
     try {
         const busca = getElement('#searchSaleInput').value.trim();
@@ -463,30 +490,67 @@ async function fetchSales() {
 
         if (vendas.length === 0) {
             list.innerHTML = '<p>Nenhuma venda encontrada.</p>';
+            pagination.innerHTML = '';
             return;
         }
 
-        list.innerHTML = vendas.map(v => `
-            <div class="card">
-                <div>
-                    <h3>Venda #${v._id.substr(-6)}</h3>
-                    <p>Cliente: ${v.comprador}</p>
-                    <p>Filme: ${v.sessao && v.sessao.filme ? v.sessao.filme.titulo : 'Filme indisponível'}</p>
-                    <p>Sala: ${v.sessao && v.sessao.sala ? v.sessao.sala.nome : '?'}</p>
-                    <p>Assentos: ${v.assentos.join(', ')}</p>
+        const totalPages = Math.ceil(vendas.length / SALES_PAGE_SIZE);
+        currentSalesPage = Math.min(currentSalesPage, totalPages);
+        const pageStart = (currentSalesPage - 1) * SALES_PAGE_SIZE;
+        const vendasDaPagina = vendas.slice(pageStart, pageStart + SALES_PAGE_SIZE);
+
+        list.innerHTML = vendasDaPagina.map(v => {
+            const filme = v.sessao?.filme;
+            const sala = v.sessao?.sala;
+            const hasMissingReferences = !v.sessao || !filme || !sala;
+
+            return `
+                <div class="card">
+                    <div>
+                        <h3>Venda #${v._id.substr(-6)}</h3>
+                        <p>Cliente: ${v.comprador}</p>
+                        ${hasMissingReferences
+                            ? '<p class="missing-reference" role="status">Cadastro da sessão incompleto; filme ou sala não encontrado.</p>'
+                            : ''}
+                        <p>Filme: ${filme ? filme.titulo : 'Não disponível'}</p>
+                        <p>Sala: ${sala ? sala.nome : 'Não disponível'}</p>
+                        <p>Assentos: ${v.assentos.join(', ')}</p>
+                    </div>
+                    <div class="total-display" style="margin-top:10px; font-size: 0.9em">
+                        R$ ${v.valorTotal ? v.valorTotal.toFixed(2) : '-'}
+                    </div>
+                    <button onclick="cancelSale('${v._id}')" style="color:#ff6b6b">
+                        Cancelar venda
+                    </button>
                 </div>
-                <div class="total-display" style="margin-top:10px; font-size: 0.9em">
-                    R$ ${v.valorTotal ? v.valorTotal.toFixed(2) : '-'}
-                </div>
-                <button onclick="cancelSale('${v._id}')" style="color:#ff6b6b">
-                    Cancelar venda
-                </button>
-            </div>
-        `).join('');
+            `;
+        }).join('');
+
+        if (totalPages > 1) {
+            pagination.innerHTML = `
+                <button type="button" data-page-step="-1" ${currentSalesPage === 1 ? 'disabled' : ''}>Anterior</button>
+                <span aria-live="polite">Página ${currentSalesPage} de ${totalPages} · ${vendas.length} vendas</span>
+                <button type="button" data-page-step="1" ${currentSalesPage === totalPages ? 'disabled' : ''}>Próxima</button>
+            `;
+            pagination.classList.remove('hidden');
+            pagination.querySelector('[data-page-step="-1"]').addEventListener('click', () => {
+                currentSalesPage -= 1;
+                fetchSales();
+            });
+            pagination.querySelector('[data-page-step="1"]').addEventListener('click', () => {
+                currentSalesPage += 1;
+                fetchSales();
+            });
+        } else {
+            pagination.innerHTML = '';
+        }
     } catch(e) { console.error(e); }
 }
 
-getElement('#searchSaleInput').addEventListener('input', fetchSales);
+getElement('#searchSaleInput').addEventListener('input', () => {
+    currentSalesPage = 1;
+    fetchSales();
+});
 
 window.cancelSale = async function(id) {
     if (!confirm('Cancelar esta venda e liberar os assentos?')) return;
@@ -524,7 +588,18 @@ getElement('#btnShowSaleForm').onclick = async () => {
             ${s.filme ? s.filme.titulo : 'S/ Filme'} | ${s.data} - ${s.horario} | ${s.sala ? s.sala.nome : 'S/ Sala'}
         </option>
     `).join('');
+
+    const noSessionsAvailable = sessions.length === 0;
+    getElement('#saleSessionEmptyState').classList.toggle('hidden', !noSessionsAvailable);
+    select.disabled = noSessionsAvailable;
+    getElement('#saleSeatsInput').disabled = noSessionsAvailable;
+    getElement('#btnCompleteSale').disabled = noSessionsAvailable;
 };
+
+getElement('#btnOpenSessionScheduling').addEventListener('click', () => {
+    getElement('[data-view="sessions"]').click();
+    getElement('#btnShowSessionForm').click();
+});
 
 getElement('#btnCancelSale').onclick = () => {
     getElement('#saleFormContainer').classList.add('hidden');
@@ -533,7 +608,11 @@ getElement('#btnCancelSale').onclick = () => {
 
 getElement('#saleSeatsInput').addEventListener('click', () => {
     const sessaoId = getElement('#saleSessionSelect').value;
-    if(!sessaoId) return alert('Selecione uma sessão primeiro');
+    if (!sessaoId) {
+        getElement('#seatSelectionHint').classList.remove('hidden');
+        return;
+    }
+    getElement('#seatSelectionHint').classList.add('hidden');
     openSeatMap(sessaoId);
 });
 

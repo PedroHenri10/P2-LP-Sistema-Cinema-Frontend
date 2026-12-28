@@ -9,6 +9,7 @@
 </head>
 <body>
     <div class="overlay"></div>
+    <div id="toastContainer" class="toast-container" aria-live="polite" aria-atomic="false"></div>
     
     <header class="topbar">
         <h1>CineAdmin</h1>
@@ -196,6 +197,19 @@
             <div id="seatMap" class="seat-map"></div>
             <div class="form-actions">
                 <button onclick="closeSeatModal()">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="confirmModal" class="modal hidden" role="dialog" aria-modal="true"
+        aria-labelledby="confirmTitle" aria-describedby="confirmMessage">
+        <div class="modal-content confirmation-content">
+            <div class="confirmation-icon" aria-hidden="true">?</div>
+            <h3 id="confirmTitle">Confirmar ação</h3>
+            <p id="confirmMessage" class="confirm-message"></p>
+            <div class="form-actions">
+                <button type="button" id="confirmCancel" class="secondary-btn">Voltar</button>
+                <button type="button" id="confirmAccept" class="primary-btn">Confirmar</button>
             </div>
         </div>
     </div>

@@ -4,6 +4,94 @@ const getElement = (selector) => document.querySelector(selector);
 const getElements = (selector) => document.querySelectorAll(selector);
 
 let currentSelectedSeats = [];
+let confirmationResolver = null;
+let confirmationTrigger = null;
+
+function confirmAction(message, { title = 'Confirmar ação', confirmLabel = 'Confirmar', danger = false } = {}) {
+    if (confirmationResolver) return Promise.resolve(false);
+
+    const modal = getElement('#confirmModal');
+    const confirmButton = getElement('#confirmAccept');
+    getElement('#confirmTitle').textContent = title;
+    getElement('#confirmMessage').textContent = message;
+    confirmButton.textContent = confirmLabel;
+    confirmButton.classList.toggle('danger-btn', danger);
+    confirmationTrigger = document.activeElement;
+
+    modal.classList.remove('hidden');
+    confirmButton.focus();
+
+    return new Promise(resolve => {
+        confirmationResolver = resolve;
+    });
+}
+
+function closeConfirmation(confirmed) {
+    if (!confirmationResolver) return;
+
+    const resolve = confirmationResolver;
+    const trigger = confirmationTrigger;
+    confirmationResolver = null;
+    confirmationTrigger = null;
+    getElement('#confirmModal').classList.add('hidden');
+    resolve(confirmed);
+
+    if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus();
+}
+
+function showToast(message, type = 'success') {
+    const toast = document.createElement('div');
+    toast.className = `toast toast-${type}`;
+    toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+
+    const indicator = document.createElement('span');
+    indicator.className = 'toast-indicator';
+    indicator.setAttribute('aria-hidden', 'true');
+    indicator.textContent = type === 'success' ? '✓' : type === 'error' ? '!' : 'i';
+
+    const text = document.createElement('span');
+    text.className = 'toast-message';
+    text.textContent = message;
+
+    const closeButton = document.createElement('button');
+    closeButton.type = 'button';
+    closeButton.className = 'toast-close';
+    closeButton.setAttribute('aria-label', 'Fechar notificação');
+    closeButton.textContent = '×';
+
+    const removeToast = () => toast.remove();
+    closeButton.addEventListener('click', removeToast);
+    toast.append(indicator, text, closeButton);
+    getElement('#toastContainer').appendChild(toast);
+    requestAnimationFrame(() => toast.classList.add('toast-visible'));
+    window.setTimeout(removeToast, 5000);
+}
+
+getElement('#confirmCancel').addEventListener('click', () => closeConfirmation(false));
+getElement('#confirmAccept').addEventListener('click', () => closeConfirmation(true));
+getElement('#confirmModal').addEventListener('click', event => {
+    if (event.target === event.currentTarget) closeConfirmation(false);
+});
+document.addEventListener('keydown', event => {
+    const modal = getElement('#confirmModal');
+    if (modal.classList.contains('hidden')) return;
+
+    if (event.key === 'Escape') {
+        closeConfirmation(false);
+    } else if (event.key === 'Tab') {
+        const buttons = modal.querySelectorAll('button:not([disabled])');
+        const firstButton = buttons[0];
+        const lastButton = buttons[buttons.length - 1];
+
+        if (event.shiftKey && document.activeElement === firstButton) {
+            event.preventDefault();
+            lastButton.focus();
+        } else if (!event.shiftKey && document.activeElement === lastButton) {
+            event.preventDefault();
+            firstButton.focus();
+        }
+    }
+});
 
 getElements('.nav-btn').forEach(button => {
     button.addEventListener('click', (e) => {
@@ -132,15 +220,15 @@ getElement('#movieForm').addEventListener('submit', async (e) => {
         });
 
         if (res.ok) {
-            alert('Filme salvo com sucesso!');
+            showToast('Filme salvo com sucesso!');
             getElement('#movieModal').classList.add('hidden');
             fetchMovies();
         } else {
-            alert('Erro ao salvar filme');
+            showToast('Erro ao salvar filme.', 'error');
         }
     } catch (err) {
         console.error(err);
-        alert('Erro de conexão');
+        showToast('Erro de conexão.', 'error');
     }
 });
 
@@ -158,7 +246,7 @@ window.editMovie = async function(id) {
 
         getElement('#movieModal').classList.remove('hidden');
     } catch (err) {
-        alert('Erro ao carregar dados do filme');
+        showToast('Erro ao carregar dados do filme.', 'error');
     }
 };
 
@@ -185,9 +273,24 @@ getElement('#btnOpenMovieForm').onclick = () => {
 getElement('#btnCancelMovie').onclick = () => getElement('#movieModal').classList.add('hidden');
 
 window.deleteMovie = async function(id) {
-    if(!confirm('Tem certeza?')) return;
-    await fetch(`${API_URL}/filmes/${id}`, { method: 'DELETE' });
-    fetchMovies();
+    const confirmed = await confirmAction('Tem certeza que deseja excluir este filme?', {
+        title: 'Excluir filme?',
+        confirmLabel: 'Excluir',
+        danger: true
+    });
+    if (!confirmed) return;
+
+    try {
+        const res = await fetch(`${API_URL}/filmes/${id}`, { method: 'DELETE' });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Erro ao excluir filme');
+
+        showToast('Filme excluído com sucesso!');
+        fetchMovies();
+    } catch (error) {
+        console.error(error);
+        showToast(error.message || 'Erro ao excluir filme.', 'error');
+    }
 };
 
 getElement('#searchMovieInput').addEventListener('input', fetchMovies);
@@ -260,12 +363,12 @@ getElement('#roomForm').addEventListener('submit', async (e) => {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || 'Erro ao cadastrar sala');
 
-        alert('Sala cadastrada com sucesso!');
+        showToast('Sala cadastrada com sucesso!');
         getElement('#roomFormContainer').classList.add('hidden');
         getElement('#roomsContainer').classList.remove('hidden');
         fetchRooms();
     } catch (error) {
-        alert(error.message);
+        showToast(error.message, 'error');
     }
 });
 
@@ -279,7 +382,7 @@ window.toggleRoomStatus = async function(id, newStatus) {
         if (!res.ok) throw new Error('Erro ao alterar status da sala');
         fetchRooms();
     } catch (error) {
-        alert(error.message);
+        showToast(error.message, 'error');
     }
 };
 
@@ -365,7 +468,10 @@ window.editSession = async function(id) {
         const sessoes = await res.json();
         const s = sessoes.find(x => x._id === id);
 
-        if(!s) return alert('Sessão não encontrada');
+        if (!s) {
+            showToast('Sessão não encontrada.', 'error');
+            return;
+        }
 
         await loadSessionFormOptions();
 
@@ -380,12 +486,17 @@ window.editSession = async function(id) {
         getElement('#sessionFormContainer').classList.remove('hidden');
     } catch(e) {
         console.error(e);
-        alert('Erro ao editar sessão');
+        showToast('Erro ao editar sessão.', 'error');
     }
 };
 
 window.deleteSession = async function(id) {
-    if(!confirm('Excluir sessão?')) return;
+    const confirmed = await confirmAction('Tem certeza que deseja excluir esta sessão?', {
+        title: 'Excluir sessão?',
+        confirmLabel: 'Excluir',
+        danger: true
+    });
+    if (!confirmed) return;
     await fetch(`${API_URL}/sessoes/${id}`, { method: 'DELETE' });
     fetchSessions();
 };
@@ -440,13 +551,13 @@ getElement('#sessionForm').addEventListener('submit', async (e) => {
 
         if (!res.ok) throw new Error('Erro ao salvar');
 
-        alert(id ? 'Sessão atualizada!' : 'Sessão criada!');
+        showToast(id ? 'Sessão atualizada!' : 'Sessão criada!');
         
         getElement('#sessionFormContainer').classList.add('hidden');
         getElement('#sessionsListContainer').classList.remove('hidden');
         fetchSessions();
     } catch (err) {
-        alert('Erro: ' + err.message);
+        showToast('Erro: ' + err.message, 'error');
     }
 });
 
@@ -489,7 +600,12 @@ async function fetchSales() {
 getElement('#searchSaleInput').addEventListener('input', fetchSales);
 
 window.cancelSale = async function(id) {
-    if (!confirm('Cancelar esta venda e liberar os assentos?')) return;
+    const confirmed = await confirmAction('Cancelar esta venda também liberará os assentos. Deseja continuar?', {
+        title: 'Cancelar venda?',
+        confirmLabel: 'Cancelar venda',
+        danger: true
+    });
+    if (!confirmed) return;
 
     try {
         const res = await fetch(`${API_URL}/vendas/${id}`, { method: 'DELETE' });
@@ -497,7 +613,7 @@ window.cancelSale = async function(id) {
         if (!res.ok) throw new Error(data.error || 'Erro ao cancelar venda');
         fetchSales();
     } catch (error) {
-        alert(error.message);
+        showToast(error.message, 'error');
     }
 };
 
@@ -533,7 +649,10 @@ getElement('#btnCancelSale').onclick = () => {
 
 getElement('#saleSeatsInput').addEventListener('click', () => {
     const sessaoId = getElement('#saleSessionSelect').value;
-    if(!sessaoId) return alert('Selecione uma sessão primeiro');
+    if (!sessaoId) {
+        showToast('Selecione uma sessão primeiro.', 'info');
+        return;
+    }
     openSeatMap(sessaoId);
 });
 
@@ -550,7 +669,10 @@ async function openSeatMap(sessaoId) {
     const sessoes = await resSessao.json();
     const sessao = sessoes.find(s => s._id === sessaoId);
 
-    if(!sessao || !sessao.sala) return alert('Erro ao carregar sala desta sessão');
+    if (!sessao || !sessao.sala) {
+        showToast('Erro ao carregar sala desta sessão.', 'error');
+        return;
+    }
 
     const resOcupados = await fetch(`${API_URL}/vendas/assentos/${sessaoId}`);
     const ocupados = await resOcupados.json();
@@ -606,7 +728,10 @@ getElement('#saleForm').addEventListener('submit', async (e) => {
     const price = parseFloat(select.options[select.selectedIndex].dataset.price || 0);
     const assentosStr = getElement('#saleSeatsInput').value; 
     
-    if(!assentosStr) return alert('Selecione ao menos um assento.');
+    if (!assentosStr) {
+        showToast('Selecione ao menos um assento.', 'info');
+        return;
+    }
 
     const assentosArray = assentosStr.split(',').map(num => parseInt(num.trim()));
 
@@ -625,16 +750,16 @@ getElement('#saleForm').addEventListener('submit', async (e) => {
         });
 
         if(res.ok) {
-            alert('Venda realizada!');
+            showToast('Venda realizada!');
             getElement('#saleFormContainer').classList.add('hidden');
             getElement('#salesListContainer').classList.remove('hidden');
             fetchSales();
         } else {
             const err = await res.json();
-            alert('Erro: ' + (err.error || 'Falha na venda'));
+            showToast('Erro: ' + (err.error || 'Falha na venda'), 'error');
         }
     } catch(e) {
-        alert('Erro de conexão');
+        showToast('Erro de conexão.', 'error');
     }
 });
 
